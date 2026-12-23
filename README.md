@@ -1,36 +1,37 @@
 # TimeCraft
 
-A Kotlin Wear OS companion-app prototype for original watch-face concepts, personal event reminders and activity integrations.
+TimeCraft is a Kotlin + Jetpack Compose time-management and watch-customization app prototype. The existing Android app has been redesigned in place; this is not a second app or a separate repository.
 
-## Implemented in this repository
+## Current interface
 
-- Wear OS Compose companion interface with Faces, Events and Fitness sections.
-- Four style concepts: Digital Sport, Industrial, Luxury Minimal and Photo Face.
-- On-watch style preview and five selectable accent colours.
-- Selected style and accent colour saved locally with SharedPreferences.
-- Add and delete birthdays, anniversaries and other dates.
-- Persist event list locally and calculate a real days-to-go countdown.
-- Schedule a local 9:00 AM reminder for a future event date and post a notification when permission is granted.
-- GitHub Actions workflow to compile a debug APK and upload it as an artifact.
+- Dark premium dashboard with bright lime, coral, cyan and violet accent cards.
+- Bottom navigation for Home, Faces, Tasks and Settings.
+- Watch-face style gallery with Digital Sport, Industrial, Luxury Minimal, Travel Mode, Fitness Pulse and Photo Face concepts.
+- Selectable face styles and accent colours saved locally.
+- Task creation, completion and deletion in the app session.
+- Important dates with countdowns, local persistence and scheduled 9:00 AM reminders.
+- Settings UI for music, activity, heart-rate and notification preferences.
+- Honest empty states where live account, media and health integrations are not connected.
 
 ## Not yet implemented / not production-ready
 
-- **Native installable Watch Face Format (WFF) watch-face packages.** The style preview in the companion app is not itself an installable watch face.
-- Health Services integration for live steps, heart rate, calories, distance and exercise sessions. The Fitness screen intentionally shows connection status rather than fabricated readings.
-- Photo picker and applying user photos as watch-face backgrounds.
-- Watch/phone companion synchronization, cloud backup and a full editor for complications, fonts and layouts.
-- Hardware testing on physical Wear OS watches and release signing.
+- Native installable Wear OS Watch Face Format (WFF) packages. The face gallery is currently a visual customization preview, not an installed system watch face.
+- Live music playback controls and media-session integration.
+- Health Services integration for real steps, heart rate, calories, distance and workout sessions.
+- Account authentication, cloud sync and multi-device backup.
+- Full watch-to-phone connection and synchronization.
+- Hardware testing and release signing.
 
 ## Build
 
 - Android Gradle Plugin 8.7.3
-- Kotlin 2.0.21 with the Compose compiler plugin
+- Kotlin 2.0.21 with Compose compiler plugin
 - Gradle 8.9
 - Java 17
 - compileSdk 35 / minSdk 30
 
-Open the repository root in Android Studio, select JDK 17, sync Gradle and run the `app` configuration on a Wear OS emulator or watch. GitHub Actions builds ` :app:assembleDebug ` on pushes to `main`; the resulting APK is uploaded as the `timecraft-debug-apk` workflow artifact when the build succeeds.
+Open the repository root in Android Studio, select JDK 17, sync Gradle and run the `app` configuration on an Android emulator or device. GitHub Actions builds `:app:assembleDebug` on pushes to `main` and uploads `timecraft-debug-apk` when successful.
 
 ## Design principles
 
-Watch-face collections use broad visual directions such as retro digital, rugged industrial and luxury minimal, with original TimeCraft designs rather than third-party logos or exact copies of proprietary watch faces.
+TimeCraft uses original visual concepts and its own branding. It does not reproduce third-party logos or exact proprietary watch-face designs.
