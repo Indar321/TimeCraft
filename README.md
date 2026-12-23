@@ -17,7 +17,10 @@ TimeCraft is the existing Kotlin + Jetpack Compose project in this repository. T
 The app clearly distinguishes saved demo data from live device data:
 
 - The profile screen currently saves a **local profile only**. Device Data Layer sync is a transport foundation, not an online account or cloud backup. It is not secure online authentication; a backend/auth provider is still required for real login, recovery and cloud sync.
-- Workout entries are **manual logs**. Real steps, heart rate, calories, distance, GPS routes and automatic exercise detection require Wear Health Services / Health Services integration and runtime permissions.
+- The Exercise tab now has a real start / pause / resume / end timer. Completed sessions persist to Room with actual start time, end time and elapsed duration; the session history is read back from Room.
+- The phone Home screen reads the device's hardware step-counter sensor when available, with the Android Activity Recognition permission. The daily count starts from the first reading captured that day; it is not a retroactive midnight total.
+- The Wear OS workout screen reads the watch's hardware heart-rate and step-counter sensors when present and after the user grants BODY_SENSORS / ACTIVITY_RECOGNITION. Unsupported sensors or denied permissions remain blank; no synthetic values are shown.
+- Calories, distance, GPS routes and automatic exercise detection are still not implemented. Wear OS Health Services exercise-session tracking is the next integration stage.
 - Music track details are saved manually. Playback controls, listening history and workout-to-music integration require Android media-session access and supported player integration.
 - Watch Studio customizes an **in-app preview**. A native selectable Wear OS watch face still requires a Watch Face Format (WFF) module, watch-side installation and testing.
 - Weather values and health complications are reserved preview slots; they do not display fabricated live readings.
