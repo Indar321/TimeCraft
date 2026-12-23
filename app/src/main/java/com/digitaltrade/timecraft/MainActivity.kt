@@ -358,6 +358,7 @@ private fun TimeCraftApp() {
                     "Profile" -> {
                         item { Header("YOUR IDENTITY", "PROFILE • PREFERENCES • SYNC", "●") }
                         item { Text(if (signedIn) "Your TimeCraft profile" else "A space that is yours.", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                        item { DeviceConnectionPanel() }
                         item {
                             Column(Modifier.fillMaxWidth().background(Color(0xFF20251A), RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Box(Modifier.size(58.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
