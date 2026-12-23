@@ -35,3 +35,28 @@ Open the repository root in Android Studio, select JDK 17, sync Gradle and run t
 ## Design principles
 
 TimeCraft uses original watch-face concepts inspired by the visual references supplied by the user. It does not reproduce third-party logos or exact proprietary watch-face designs.
+
+
+## Native phone + Wear OS build
+
+The project now contains two native Android application modules:
+
+- `:app` — Android phone app (application ID `com.digitaltrade.timecraft`).
+- `:wear` — Wear OS companion app (same application ID and package signing identity when built by the same CI workflow).
+
+Both debug APKs are produced by GitHub Actions. The artifact bundle contains the phone APK and Wear OS APK. Install each APK on its matching device; the two packages are intended for separate devices.
+
+### Current implementation stage
+
+- Five phone navigation destinations: Home, Music, Exercise, Smartwatch and Profile.
+- Room database foundation for profile, workout sessions, exercise sets, calendar items, playlists and watch-face preferences.
+- Profile fields for name, email, age, gender, height and weight; profile save writes to Room on-device.
+- Wear OS companion module with native Compose for Wear OS workout timer UI and a separate face-preview screen.
+- Wearable Data Layer listener on the watch to receive face preferences.
+- GitHub Actions builds both phone and watch debug APKs.
+
+### Not yet complete
+
+This is an incremental native build, not yet the finished fitness product. Health Services live sensor capture, offline watch workout persistence and replay sync, Watch Face Format packages / Watch Face Push, local background audio service, Spotify App Remote SDK authorization, media-to-workout automation, export/delete flows, profile photo picker, permission rationale screens and device-level QA remain future implementation steps.
+
+No live sensor values are fabricated. A dash means no real reading is available. Spotify's official App Remote SDK must be supplied/configured with the developer app credentials and SDK distribution; do not commit secrets or SDK binaries to the repository.
