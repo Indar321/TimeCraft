@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,7 @@ import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.TimeText
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
@@ -52,14 +54,14 @@ private val accent = Color(0xFF69D6FF)
 private val dateFormat = DateTimeFormatter.ISO_LOCAL_DATE
 
 data class SavedEvent(val id: String, val title: String, val date: String) {
-    fun daysAway(): Long = LocalDate.now().until(LocalDate.parse(date, dateFormat)).days.toLong()
+    fun daysAway(): Long = ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(date, dateFormat))
     fun displayDate(): String = LocalDate.parse(date, dateFormat).format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { TimeCraftApp() }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {\n            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)\n        }\n        setContent { TimeCraftApp() }
     }
 }
 
