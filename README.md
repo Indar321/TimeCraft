@@ -9,13 +9,14 @@ TimeCraft is the existing Kotlin + Jetpack Compose project in this repository. T
 - **Activity Lab:** walking, running, cycling, strength, yoga, swimming, hiking, HIIT, dance and other activity categories. Users can save manual workout sessions and review or delete their local history.
 - **Daily Planner:** weekly date strip, task creation/completion/deletion, important dates, countdowns and local reminders.
 - **Music Space:** favourite-track details and a music profile area prepared for future media-session controls.
-- **Profile:** local profile details, personal watch-face preview and activity highlights.
+- **Profile:** local profile details, personal watch-face preview, activity highlights and a phone ↔ Wear OS connection panel.
+- **Device sync foundation:** Google Play services Wearable Data Layer discovers paired nodes and syncs the selected face, accent, display preferences, local profile, saved calendar events, workout history and favourite track. The transport is managed by Wear OS and can use Bluetooth or Wi-Fi.
 
 ## Important integration status
 
 The app clearly distinguishes saved demo data from live device data:
 
-- The profile screen currently saves a **local profile only**. It is not secure online authentication; a backend/auth provider is still required for real login, recovery and cloud sync.
+- The profile screen currently saves a **local profile only**. Device Data Layer sync is a transport foundation, not an online account or cloud backup. It is not secure online authentication; a backend/auth provider is still required for real login, recovery and cloud sync.
 - Workout entries are **manual logs**. Real steps, heart rate, calories, distance, GPS routes and automatic exercise detection require Wear Health Services / Health Services integration and runtime permissions.
 - Music track details are saved manually. Playback controls, listening history and workout-to-music integration require Android media-session access and supported player integration.
 - Watch Studio customizes an **in-app preview**. A native selectable Wear OS watch face still requires a Watch Face Format (WFF) module, watch-side installation and testing.
