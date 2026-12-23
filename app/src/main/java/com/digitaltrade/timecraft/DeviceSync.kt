@@ -8,6 +8,7 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import org.json.JSONObject
+import kotlin.coroutines.resume
 
 private const val SYNC_PATH = "/timecraft/snapshot"
 
