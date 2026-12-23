@@ -67,8 +67,8 @@ fun WearLiveMetrics() {
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Metric("HEART", if (heartPermission && bpm > 0) bpm.toString() else "—")
-            Metric("STEPS", if (activityPermission && stepSensor != null && steps > 0L) steps.toString() else "—")
+            WatchMetric("HEART", if (heartPermission && bpm > 0) bpm.toString() else "—")
+            WatchMetric("STEPS", if (activityPermission && stepSensor != null && steps > 0L) steps.toString() else "—")
         }
         Text(message, fontSize = 7.sp)
         if (!heartPermission && heartSensor != null) {
@@ -78,5 +78,13 @@ fun WearLiveMetrics() {
             Button(onClick = { stepsLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION) }) { Text("ALLOW STEPS") }
         }
         if (heartSensor == null && stepSensor == null) Text("No compatible sensors found on this watch.", fontSize = 7.sp)
+    }
+}
+
+@Composable
+private fun WatchMetric(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFD9F45A))
+        Text(label, fontSize = 7.sp)
     }
 }
