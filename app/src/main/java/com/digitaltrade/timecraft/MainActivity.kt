@@ -9,12 +9,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +47,17 @@ data class SavedEvent(val id: String, val title: String, val date: String) {
     fun displayDate(): String = LocalDate.parse(date, dateFormat).format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
 }
 data class TaskItem(val id: String, val title: String, val detail: String, val done: Boolean = false)
+data class WorkoutRecord(val id: String, val name: String, val category: String, val minutes: Int, val date: String)
+
+private val faceNames = listOf(
+    "Minimal White", "Mono Digital", "Sport Matrix", "Chronograph", "Pulse Arc",
+    "Retro LCD", "Moonphase", "Aero Panel", "Neon Orbit", "Split Calendar", "Iron Analog"
+)
+private val workoutTypes = listOf(
+    "Walking" to "🚶", "Running" to "🏃", "Cycling" to "🚴", "Strength" to "🏋",
+    "Yoga" to "🧘", "Swimming" to "🏊", "Hiking" to "🥾", "HIIT" to "⚡",
+    "Dance" to "💃", "Other" to "＋"
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,17 +75,29 @@ private fun TimeCraftApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("timecraft", Context.MODE_PRIVATE) }
     var tab by rememberSaveable { mutableStateOf("Home") }
-    var selectedFace by rememberSaveable { mutableStateOf(prefs.getString("style", "Digital Sport") ?: "Digital Sport") }
+    var selectedFace by rememberSaveable { mutableStateOf(prefs.getString("style", "Minimal White") ?: "Minimal White") }
     var accentIndex by rememberSaveable { mutableIntStateOf(prefs.getInt("accent", 0)) }
+    var faceMode by rememberSaveable { mutableStateOf(prefs.getString("faceMode", "Digital") ?: "Digital") }
+    var showSeconds by rememberSaveable { mutableStateOf(prefs.getBoolean("seconds", true)) }
+    var showDate by rememberSaveable { mutableStateOf(prefs.getBoolean("date", true)) }
+    var showSteps by rememberSaveable { mutableStateOf(prefs.getBoolean("steps", true)) }
+    var showHeart by rememberSaveable { mutableStateOf(prefs.getBoolean("heart", true)) }
+    var showBattery by rememberSaveable { mutableStateOf(prefs.getBoolean("battery", true)) }
+    var showWeather by rememberSaveable { mutableStateOf(prefs.getBoolean("weather", false)) }
     var showCreateTask by rememberSaveable { mutableStateOf(false) }
     var taskTitle by rememberSaveable { mutableStateOf("") }
     var taskDetail by rememberSaveable { mutableStateOf("") }
-    var taskDate by rememberSaveable { mutableStateOf("Today") }
-    var musicEnabled by rememberSaveable { mutableStateOf(false) }
-    var stepsEnabled by rememberSaveable { mutableStateOf(true) }
-    var heartEnabled by rememberSaveable { mutableStateOf(true) }
-    var notificationsEnabled by rememberSaveable { mutableStateOf(true) }
-    val accents = listOf(lime, cyan, coral, violet, Color(0xFFFFC857))
+    var profileName by rememberSaveable { mutableStateOf(prefs.getString("profileName", "") ?: "") }
+    var profileEmail by rememberSaveable { mutableStateOf(prefs.getString("profileEmail", "") ?: "") }
+    var signedIn by rememberSaveable { mutableStateOf(prefs.getBoolean("signedIn", false)) }
+    var selectedWorkout by rememberSaveable { mutableStateOf("Walking") }
+    var workoutMinutes by rememberSaveable { mutableIntStateOf(30) }
+    var showWorkoutForm by rememberSaveable { mutableStateOf(false) }
+    var musicTrack by rememberSaveable { mutableStateOf(prefs.getString("bestTrack", "") ?: "") }
+    var musicArtist by rememberSaveable { mutableStateOf(prefs.getString("bestArtist", "") ?: "") }
+    var favoriteTrack by rememberSaveable { mutableStateOf(prefs.getString("favoriteTrack", "") ?: "") }
+    val accents = listOf(lime, cyan, coral, violet, Color(0xFFFFC857), Color(0xFFFF8CCB))
+    val accent = accents[accentIndex.coerceIn(accents.indices)]
     val tasks = remember {
         mutableStateListOf<TaskItem>().apply {
             add(TaskItem("1", "Finish project concept", "Design • Today"))
@@ -88,6 +113,14 @@ private fun TimeCraftApp() {
             }
         }
     }
+    val workouts = remember {
+        mutableStateListOf<WorkoutRecord>().apply {
+            addAll(prefs.getStringSet("workouts", emptySet()).orEmpty().mapNotNull { raw ->
+                val p = raw.split("|", limit = 5)
+                if (p.size == 5) WorkoutRecord(p[0], p[1], p[2], p[3].toIntOrNull() ?: 0, p[4]) else null
+            })
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = bg, surface = surface, primary = lime, onPrimary = bg,
@@ -97,14 +130,13 @@ private fun TimeCraftApp() {
             containerColor = bg,
             bottomBar = {
                 NavigationBar(containerColor = Color(0xFF111316), contentColor = Color.White) {
-                    listOf("Home" to "⌂", "Faces" to "◉", "Tasks" to "▤", "Settings" to "⚙").forEach { (name, glyph) ->
+                    listOf("Home" to "⌂", "Faces" to "◉", "Move" to "↗", "Plan" to "▦", "Music" to "♫", "Profile" to "●").forEach { (name, glyph) ->
                         NavigationBarItem(
-                            selected = tab == name,
-                            onClick = { tab = name },
-                            icon = { Text(glyph, fontSize = 20.sp, color = if (tab == name) lime else muted) },
-                            label = { Text(name, fontSize = 10.sp) },
+                            selected = tab == name, onClick = { tab = name },
+                            icon = { Text(glyph, fontSize = 18.sp, color = if (tab == name) accent else muted) },
+                            label = { Text(name, fontSize = 9.sp) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = lime, selectedTextColor = lime,
+                                selectedIconColor = accent, selectedTextColor = accent,
                                 indicatorColor = Color(0xFF292D20), unselectedTextColor = muted
                             )
                         )
@@ -114,54 +146,67 @@ private fun TimeCraftApp() {
         ) { padding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 when (tab) {
                     "Home" -> {
-                        item { Header("TIMECRAFT", "YOUR TIME. YOUR RHYTHM.", "☻") }
+                        item { Header("TIMECRAFT", "YOUR TIME. YOUR RHYTHM.", "◷") }
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Hello, there 👋", fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                                Text("Here’s your day at a glance.", color = muted, fontSize = 13.sp)
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(if (signedIn && profileName.isNotBlank()) "Welcome back, ${profileName.substringBefore(" ")} 👋" else "Make every moment count.", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy")), color = muted, fontSize = 12.sp)
                             }
                         }
-                        item { SectionHeading("OVERVIEW", "Today") }
+                        item { SectionHeading("TODAY AT A GLANCE", "Live data needs watch connection") }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                StatTile("FOCUS", "2h 40m", "↑ 12% this week", lime, Modifier.weight(1f))
-                                StatTile("TASKS", "${tasks.count { it.done }}/${tasks.size}", "Completed", cyan, Modifier.weight(1f))
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                StatTile("TASKS DONE", "${tasks.count { it.done }}/${tasks.size}", "Today's planner", accent, Modifier.weight(1f))
+                                StatTile("WORKOUTS", workouts.count { it.date == LocalDate.now().toString() }.toString(), "Sessions today", cyan, Modifier.weight(1f))
                             }
                         }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                StatTile("STEPS", "—", "Connect a watch", coral, Modifier.weight(1f))
-                                StatTile("HEART RATE", "—", "No live data", violet, Modifier.weight(1f))
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                StatTile("STEPS", "—", "Waiting for health access", coral, Modifier.weight(1f))
+                                StatTile("HEART RATE", "—", "Waiting for sensor access", violet, Modifier.weight(1f))
                             }
                         }
-                        item { SectionHeading("UP NEXT", "See all") }
-                        items(tasks.take(2), key = { it.id }) { task -> TaskCard(task, onToggle = { t ->
-                            val i = tasks.indexOfFirst { it.id == t.id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done)
-                        }) }
-                        item { SectionHeading("WATCH FACE", "Customize") }
-                        item { WatchFaceCard(selectedFace, accents[accentIndex], onClick = { tab = "Faces" }) }
-                        item { SectionHeading("IMPORTANT DATES", "Calendar") }
-                        if (events.isEmpty()) item { EmptyCard("No important dates yet", "Add birthdays, anniversaries and countdowns in Tasks.") }
-                        items(events.take(2), key = { it.id }) { EventCard(it, accents[accentIndex]) }
+                        item { SectionHeading("YOUR CURRENT FACE", "Open studio") }
+                        item { FacePreview(selectedFace, accent, faceMode, showSeconds, showDate, showSteps, showHeart, showBattery, showWeather, onClick = { tab = "Faces" }) }
+                        item { SectionHeading("TODAY'S PLAN", "Open planner") }
+                        items(tasks.take(3), key = { it.id }) { task ->
+                            TaskCard(task, onToggle = { t -> val i = tasks.indexOfFirst { it.id == t.id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) })
+                        }
+                        item { SectionHeading("RECENT ACTIVITY", "All activity") }
+                        if (workouts.isEmpty()) item { EmptyCard("Your activity story starts here", "Log a workout or connect Wear Health Services to build your history.") }
+                        items(workouts.take(2), key = { it.id }) { WorkoutCard(it, accent) }
+                        item { SectionHeading("UPCOMING", "Calendar") }
+                        if (events.isEmpty()) item { EmptyCard("No upcoming dates", "Add birthdays, anniversaries and reminders in your planner.") }
+                        items(events.sortedBy { it.date }.take(2), key = { it.id }) { EventCard(it, accent) }
                     }
                     "Faces" -> {
-                        item { Header("WATCH STUDIO", "MAKE IT YOURS", "◉") }
-                        item { Text("Choose your look.", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
-                        item { Text("Explore styles, then tune every detail.", color = muted, fontSize = 13.sp) }
-                        items(listOf("Digital Sport", "Industrial", "Luxury Minimal", "Travel Mode", "Fitness Pulse", "Photo Face")) { face ->
-                            WatchFaceCard(face, accents[accentIndex], selected = selectedFace == face, onClick = {
+                        item { Header("WATCH STUDIO", "DESIGN YOUR OWN FACE", "◉") }
+                        item { Text("Your watch. Your signature.", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
+                        item { Text("Choose a design, change its details and preview your layout.", color = muted, fontSize = 12.sp) }
+                        item { FacePreview(selectedFace, accent, faceMode, showSeconds, showDate, showSteps, showHeart, showBattery, showWeather) }
+                        item { SectionHeading("FACE COLLECTION", "${faceNames.size} original styles") }
+                        items(faceNames) { face ->
+                            FaceChoice(face, selectedFace == face, accent) {
                                 selectedFace = face
                                 prefs.edit().putString("style", face).apply()
-                            })
+                            }
                         }
-                        item { SectionHeading("ACCENT COLOUR", "Selected") }
+                        item { SectionHeading("DISPLAY STYLE", "Choose") }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Digital", "Analog", "Hybrid").forEach { mode ->
+                                    FilterChip(selected = faceMode == mode, onClick = { faceMode = mode; prefs.edit().putString("faceMode", mode).apply() }, label = { Text(mode) })
+                                }
+                            }
+                        }
+                        item { SectionHeading("ACCENT PALETTE", "Tap to apply") }
+                        item {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 accents.forEachIndexed { i, c ->
                                     Box(Modifier.size(38.dp).background(c, CircleShape).clickable {
                                         accentIndex = i; prefs.edit().putInt("accent", i).apply()
@@ -171,75 +216,183 @@ private fun TimeCraftApp() {
                                 }
                             }
                         }
-                        item { SettingSwitch("Show seconds", "Display a seconds indicator", true, {}) }
-                        item { SettingSwitch("Always-on preview", "Preview a low-power face state", false, {}) }
-                        item { InfoNote("This build saves your selected style and accent in the app. Installing a design as a native system watch face requires the Watch Face Format module, which is not included yet.") }
+                        item { SectionHeading("COMPLICATIONS", "Show or hide") }
+                        item { SettingSwitch("Seconds", "Show a seconds indicator", showSeconds) { showSeconds = it; prefs.edit().putBoolean("seconds", it).apply() } }
+                        item { SettingSwitch("Date and day", "Display today's date", showDate) { showDate = it; prefs.edit().putBoolean("date", it).apply() } }
+                        item { SettingSwitch("Steps", "Reserve a complication for steps", showSteps) { showSteps = it; prefs.edit().putBoolean("steps", it).apply() } }
+                        item { SettingSwitch("Heart rate", "Reserve a complication for BPM", showHeart) { showHeart = it; prefs.edit().putBoolean("heart", it).apply() } }
+                        item { SettingSwitch("Battery", "Show watch battery indicator", showBattery) { showBattery = it; prefs.edit().putBoolean("battery", it).apply() } }
+                        item { SettingSwitch("Weather", "Reserve a weather complication", showWeather) { showWeather = it; prefs.edit().putBoolean("weather", it).apply() } }
+                        item { InfoNote("These settings customize the in-app face preview and are saved on this device. Deploying a selectable system watch face still requires a Watch Face Format module and watch-side installation.") }
                     }
-                    "Tasks" -> {
-                        item { Header("YOUR PLANNER", "PLAN WITH PURPOSE", "＋") }
-                        item { Text("Manage your tasks", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
-                        item { Text("Keep projects, routines and important dates together.", color = muted, fontSize = 13.sp) }
-                        item {
-                            Button(onClick = { showCreateTask = !showCreateTask }, modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = lime, contentColor = bg),
-                                shape = RoundedCornerShape(16.dp)) {
-                                Text(if (showCreateTask) "CLOSE" else "+  CREATE NEW TASK", fontWeight = FontWeight.Bold)
+                    "Move" -> {
+                        item { Header("ACTIVITY LAB", "MOVE MORE. FEEL BETTER.", "↗") }
+                        item { Text("Every kind of movement counts.", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                        item { Text("Pick an activity and log a session. Sensor-based tracking will be connected through Wear Health Services.", color = muted, fontSize = 12.sp) }
+                        item { SectionHeading("ACTIVITY CATEGORIES", "10 categories") }
+                        items(workoutTypes.chunked(2)) { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEach { (name, emoji) ->
+                                    Column(Modifier.weight(1f).background(surface, RoundedCornerShape(18.dp)).clickable {
+                                        selectedWorkout = name; showWorkoutForm = true
+                                    }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(emoji, fontSize = 23.sp)
+                                        Text(name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        Text("Select activity  ›", color = muted, fontSize = 10.sp)
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
-                        if (showCreateTask) {
+                        if (showWorkoutForm) {
                             item {
-                                Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("New task", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                    OutlinedTextField(taskTitle, { taskTitle = it }, label = { Text("Task title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                    OutlinedTextField(taskDetail, { taskDetail = it }, label = { Text("Details / due date") }, modifier = Modifier.fillMaxWidth())
-                                    Button(onClick = {
-                                        if (taskTitle.isNotBlank()) {
-                                            tasks.add(0, TaskItem(UUID.randomUUID().toString(), taskTitle.trim(), taskDetail.ifBlank { "Personal • Today" }))
-                                            taskTitle = ""; taskDetail = ""; showCreateTask = false
-                                        }
-                                    }, enabled = taskTitle.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = lime, contentColor = bg)) { Text("Save task") }
+                                Column(Modifier.fillMaxWidth().background(Color(0xFF20251A), RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("LOG SESSION • $selectedWorkout", color = accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text("Duration: $workoutMinutes minutes", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Slider(value = workoutMinutes.toFloat(), onValueChange = { workoutMinutes = it.toInt() }, valueRange = 5f..180f, steps = 34)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            val record = WorkoutRecord(UUID.randomUUID().toString(), selectedWorkout, "Manual log", workoutMinutes, LocalDate.now().toString())
+                                            workouts.add(0, record)
+                                            prefs.edit().putStringSet("workouts", workouts.map { "${it.id}|${it.name}|${it.category}|${it.minutes}|${it.date}" }.toSet()).apply()
+                                            showWorkoutForm = false
+                                        }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) { Text("Save session") }
+                                        OutlinedButton(onClick = { showWorkoutForm = false }) { Text("Cancel") }
+                                    }
                                 }
                             }
                         }
-                        item { SectionHeading("TASK LIST", "${tasks.count { !it.done }} remaining") }
-                        items(tasks, key = { it.id }) { task ->
-                            TaskCard(task, onToggle = { t ->
-                                val i = tasks.indexOfFirst { it.id == t.id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done)
-                            }, onDelete = { tasks.remove(task) })
+                        item { SectionHeading("YOUR ACTIVITY HISTORY", "${workouts.size} sessions") }
+                        if (workouts.isEmpty()) item { EmptyCard("No sessions recorded", "Choose a category above to add your first activity.") }
+                        items(workouts, key = { it.id }) { record ->
+                            WorkoutCard(record, accent, onDelete = {
+                                workouts.remove(record)
+                                prefs.edit().putStringSet("workouts", workouts.map { "${it.id}|${it.name}|${it.category}|${it.minutes}|${it.date}" }.toSet()).apply()
+                            })
                         }
-                        item { SectionHeading("IMPORTANT DATES", "Countdowns") }
+                        item { InfoNote("Manual workout logs are saved locally. Steps, distance, calories, heart rate, GPS routes and automatic exercise detection are not yet connected to watch sensors.") }
+                    }
+                    "Plan" -> {
+                        item { Header("DAILY PLANNER", "CALENDAR • TASKS • REMINDERS", "▦") }
+                        item { Text("Make room for what matters.", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                        item { SectionHeading("THIS WEEK", "Daily view") }
+                        item {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                (0..6).forEach { offset ->
+                                    val date = LocalDate.now().plusDays(offset.toLong())
+                                    Column(Modifier.width(48.dp).background(if (offset == 0) accent else surface, RoundedCornerShape(14.dp)).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(date.format(DateTimeFormatter.ofPattern("EEE")).uppercase(), color = if (offset == 0) bg else muted, fontSize = 9.sp)
+                                        Text(date.dayOfMonth.toString(), color = if (offset == 0) bg else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                        Box(Modifier.size(5.dp).background(if (tasks.isNotEmpty() && offset == 0) if (offset == 0) bg else accent else muted, CircleShape))
+                                    }
+                                }
+                            }
+                        }
+                        item { SectionHeading("TASKS", "${tasks.count { !it.done }} remaining") }
+                        item {
+                            Button(onClick = { showCreateTask = !showCreateTask }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg), shape = RoundedCornerShape(14.dp)) {
+                                Text(if (showCreateTask) "CLOSE TASK FORM" else "+  ADD A TASK", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (showCreateTask) item {
+                            Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                OutlinedTextField(taskTitle, { taskTitle = it }, label = { Text("Task title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(taskDetail, { taskDetail = it }, label = { Text("Category / due date") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Button(onClick = {
+                                    if (taskTitle.isNotBlank()) {
+                                        tasks.add(0, TaskItem(UUID.randomUUID().toString(), taskTitle.trim(), taskDetail.ifBlank { "Personal • Today" }))
+                                        taskTitle = ""; taskDetail = ""; showCreateTask = false
+                                    }
+                                }, enabled = taskTitle.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) { Text("Save task") }
+                            }
+                        }
+                        items(tasks, key = { it.id }) { task ->
+                            TaskCard(task, onToggle = { t -> val i = tasks.indexOfFirst { it.id == t.id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) }, onDelete = { tasks.remove(task) })
+                        }
+                        item { SectionHeading("IMPORTANT DATES", "Birthdays • Events") }
                         item { EventCreator(onAdd = { title, date ->
-                            val e = SavedEvent(UUID.randomUUID().toString(), title, date)
-                            events.add(e)
+                            val event = SavedEvent(UUID.randomUUID().toString(), title, date)
+                            events.add(event)
                             prefs.edit().putStringSet("events", events.map { "${it.id}|${it.title}|${it.date}" }.toSet()).apply()
-                            scheduleReminder(context, e)
+                            scheduleReminder(context, event)
                         }) }
                         items(events, key = { it.id }) { event ->
-                            EventCard(event, accents[accentIndex], onDelete = {
+                            EventCard(event, accent, onDelete = {
                                 events.remove(event)
                                 prefs.edit().putStringSet("events", events.map { "${it.id}|${it.title}|${it.date}" }.toSet()).apply()
                                 cancelReminder(context, event.id)
                             })
                         }
                     }
-                    else -> {
-                        item { Header("PREFERENCES", "YOUR TIMECRAFT", "⚙") }
-                        item { Text("Settings", fontSize = 27.sp, fontWeight = FontWeight.Bold) }
-                        item { ProfileCard() }
-                        item { SectionHeading("CONNECTED EXPERIENCES", "Manage") }
-                        item { SettingSwitch("Music controls", "Control compatible phone media sessions", musicEnabled, { musicEnabled = it }) }
-                        item { SettingSwitch("Step tracking", "Allow activity data when connected", stepsEnabled, { stepsEnabled = it }) }
-                        item { SettingSwitch("Heart-rate display", "Show heart rate when sensor access is available", heartEnabled, { heartEnabled = it }) }
-                        item { SettingSwitch("Notifications", "Show reminders and supported alerts", notificationsEnabled, { notificationsEnabled = it }) }
-                        item { SectionHeading("APP SETTINGS", "") }
-                        item { SettingRow("Account & sign in", "Account UI can be connected to an auth provider") }
-                        item { SettingRow("Watch connection", "Pairing and sync status") }
-                        item { SettingRow("Privacy & permissions", "Review access to health and notifications") }
-                        item { SettingRow("About TimeCraft", "Version 0.3 • Digital Trade") }
-                        item { InfoNote("Music and health controls are settings and interface previews at this stage. Live media control, sensor readings, account authentication and cloud sync still need their respective integrations.") }
+                    "Music" -> {
+                        item { Header("SOUNDTRACK", "YOUR MUSIC SPACE", "♫") }
+                        item { Text("The tracks that move you.", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                        item { InfoNote("Music player connection is not active yet. This section lets you save your favourite track details while media-session integration is prepared.") }
+                        item { SectionHeading("YOUR ALL-TIME FAVOURITE", "Personal pick") }
+                        item {
+                            Column(Modifier.fillMaxWidth().background(Color(0xFF25213A), RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("♫", color = violet, fontSize = 30.sp)
+                                Text(if (favoriteTrack.isBlank()) "Set your signature track" else favoriteTrack, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(if (favoriteTrack.isBlank()) "Your personal soundtrack" else "Saved as your favourite", color = muted, fontSize = 11.sp)
+                                OutlinedButton(onClick = { musicTrack = favoriteTrack; tab = "Profile" }) { Text("Edit music profile") }
+                            }
+                        }
+                        item { SectionHeading("RECENTLY PLAYED", "Add manually") }
+                        item {
+                            Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                OutlinedTextField(musicTrack, { musicTrack = it }, label = { Text("Track name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(musicArtist, { musicArtist = it }, label = { Text("Artist") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Button(onClick = {
+                                    if (musicTrack.isNotBlank()) {
+                                        favoriteTrack = musicTrack.trim()
+                                        prefs.edit().putString("bestTrack", musicTrack.trim()).putString("bestArtist", musicArtist.trim()).putString("favoriteTrack", musicTrack.trim()).apply()
+                                    }
+                                }, enabled = musicTrack.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = bg)) { Text("Save favourite track") }
+                            }
+                        }
+                        item { SectionHeading("MUSIC CONTROLS", "Coming with media access") }
+                        item { SettingRow("Playback controls", "Play, pause, skip and volume from your watch") }
+                        item { SettingRow("Listening history", "Track your most-played songs and artists") }
+                        item { SettingRow("Workout soundtrack", "Connect music sessions to exercise activity") }
+                    }
+                    "Profile" -> {
+                        item { Header("YOUR IDENTITY", "PROFILE • PREFERENCES • SYNC", "●") }
+                        item { Text(if (signedIn) "Your TimeCraft profile" else "A space that is yours.", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                        item {
+                            Column(Modifier.fillMaxWidth().background(Color(0xFF20251A), RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(Modifier.size(58.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+                                    Text(if (profileName.isBlank()) "TC" else profileName.take(1).uppercase(), color = bg, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                                }
+                                Text(if (signedIn) profileName.ifBlank { "TimeCraft Member" } else "Create your local profile", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text(if (signedIn) profileEmail else "Save your name and email on this device.", color = muted, fontSize = 11.sp)
+                                OutlinedTextField(profileName, { profileName = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(profileEmail, { profileEmail = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Button(onClick = {
+                                    if (profileName.isNotBlank() && profileEmail.contains("@")) {
+                                        signedIn = true
+                                        prefs.edit().putString("profileName", profileName.trim()).putString("profileEmail", profileEmail.trim()).putBoolean("signedIn", true).apply()
+                                    }
+                                }, enabled = profileName.isNotBlank() && profileEmail.contains("@"), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) {
+                                    Text(if (signedIn) "UPDATE PROFILE" else "SAVE LOCAL PROFILE", fontWeight = FontWeight.Bold)
+                                }
+                                if (signedIn) TextButton(onClick = { signedIn = false; prefs.edit().putBoolean("signedIn", false).apply() }) { Text("Sign out on this device", color = coral) }
+                            }
+                        }
+                        item { SectionHeading("YOUR PERSONAL WATCH", "Saved locally") }
+                        item { FacePreview(selectedFace, accent, faceMode, showSeconds, showDate, showSteps, showHeart, showBattery, showWeather) }
+                        item { SectionHeading("PERSONAL HIGHLIGHTS", "Your records") }
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                StatTile("SESSIONS", workouts.size.toString(), "Logged activities", cyan, Modifier.weight(1f))
+                                StatTile("FAVOURITE TRACK", if (favoriteTrack.isBlank()) "—" else "♫", if (favoriteTrack.isBlank()) "Not set yet" else favoriteTrack, violet, Modifier.weight(1f))
+                            }
+                        }
+                        item { SettingRow("Privacy and permissions", "Health, notifications and device access") }
+                        item { SettingRow("Cloud backup and sync", "Requires account service integration") }
+                        item { InfoNote("This is a local profile preview, not secure online authentication. Real login, account recovery, multi-device sync and cloud-stored profile data need an authentication/backend service.") }
                     }
                 }
-                item { Text("TIMECRAFT  •  DESIGNED FOR YOUR DAY", color = Color(0xFF62666E), fontSize = 9.sp, letterSpacing = 1.4.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                item { Text("TIMECRAFT  •  DESIGNED FOR YOUR DAY", color = Color(0xFF62666E), fontSize = 9.sp, letterSpacing = 1.4.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center) }
             }
         }
     }
@@ -249,155 +402,162 @@ private fun TimeCraftApp() {
 private fun Header(title: String, subtitle: String, symbol: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = lime, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-            Text(subtitle, color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+            Text(title, color = lime, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Text(subtitle, color = muted, fontSize = 8.sp, letterSpacing = 1.3.sp)
         }
-        Box(Modifier.size(40.dp).background(surface, CircleShape), contentAlignment = Alignment.Center) {
-            Text(symbol, fontSize = 20.sp, color = lime)
-        }
+        Box(Modifier.size(38.dp).background(surface, CircleShape), contentAlignment = Alignment.Center) { Text(symbol, fontSize = 19.sp, color = lime) }
     }
 }
-
 @Composable
 private fun SectionHeading(title: String, action: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        if (action.isNotBlank()) Text(action, color = lime, fontSize = 11.sp)
+        Text(title, color = muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+        if (action.isNotBlank()) Text(action, color = lime, fontSize = 9.sp)
     }
 }
-
 @Composable
 private fun StatTile(label: String, value: String, detail: String, tint: Color, modifier: Modifier = Modifier) {
-    Column(modifier.background(tint, RoundedCornerShape(22.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = Color(0xFF252820), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text(value, color = Color(0xFF11130D), fontSize = 26.sp, fontWeight = FontWeight.Black)
-        Text(detail, color = Color(0xFF34372C), fontSize = 10.sp)
+    Column(modifier.background(tint, RoundedCornerShape(19.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(label, color = Color(0xFF252820), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+        Text(value, color = Color(0xFF11130D), fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, color = Color(0xFF34372C), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
-
 @Composable
-private fun WatchFaceCard(name: String, tint: Color, selected: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(22.dp)).clickable { onClick() }.padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.size(width = 92.dp, height = 104.dp).background(Color.Black, RoundedCornerShape(19.dp)).padding(10.dp),
-            verticalArrangement = Arrangement.SpaceBetween) {
-            Text("SAT 17", color = Color.LightGray, fontSize = 7.sp)
-            Text("09:34", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
-            Box(Modifier.fillMaxWidth().height(17.dp).background(tint, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                Text("ACTIVITY  •  4.4K", color = Color.Black, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+private fun FacePreview(name: String, tint: Color, mode: String, seconds: Boolean, date: Boolean, steps: Boolean, heart: Boolean, battery: Boolean, weather: Boolean, onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(25.dp)
+    Column((if (onClick != null) Modifier.clickable { onClick() } else Modifier).fillMaxWidth().background(Color(0xFF050608), shape).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(name.uppercase(), color = tint, fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+            Text("TIMECRAFT", color = Color(0xFF777B82), fontSize = 8.sp)
+        }
+        if (mode == "Analog") {
+            Box(Modifier.fillMaxWidth().height(172.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(164.dp).background(Color(0xFF101216), CircleShape), contentAlignment = Alignment.Center) {
+                    Text("12\n•      •\n6", color = Color.LightGray, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 48.sp)
+                    Text("10:10", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light)
+                    Box(Modifier.width(3.dp).height(64.dp).background(tint).offset(y = (-24).dp))
+                }
             }
+        } else {
+            Text(if (seconds) "10:10:42" else "10:10", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light, letterSpacing = (-1).sp)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(if (selected) "CURRENTLY SELECTED" else "TAP TO PREVIEW", color = if (selected) tint else muted, fontSize = 9.sp, letterSpacing = 1.sp)
-            Text("Time  •  Date  •  Widgets", color = muted, fontSize = 10.sp)
+        if (date) Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE  dd MMM")).uppercase(), color = Color(0xFFB4B8BE), fontSize = 10.sp, letterSpacing = 1.2.sp)
+        if (mode != "Digital") Text("ANALOG HANDS  •  DIGITAL READOUT", color = tint, fontSize = 8.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (steps) MiniComplication("STEPS", "—", tint, Modifier.weight(1f))
+            if (heart) MiniComplication("HEART", "— BPM", coral, Modifier.weight(1f))
+            if (battery) MiniComplication("BATTERY", "—%", cyan, Modifier.weight(1f))
+            if (weather) MiniComplication("WEATHER", "—°", violet, Modifier.weight(1f))
         }
-        Text(if (selected) "✓" else "›", color = tint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("PREVIEW • DATA VALUES ARE PLACEHOLDERS", color = Color(0xFF747982), fontSize = 7.sp, letterSpacing = 1.sp)
     }
 }
-
+@Composable
+private fun MiniComplication(label: String, value: String, tint: Color, modifier: Modifier) {
+    Column(modifier.background(Color(0xFF171A1F), RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, color = tint, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+@Composable
+private fun FaceChoice(name: String, selected: Boolean, tint: Color, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(17.dp)).clickable { onClick() }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(52.dp).background(Color.Black, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+            Text(if (name.contains("Analog") || name.contains("Chronograph") || name.contains("Moon")) "◷" else "10:10", color = tint, fontSize = if (name.contains("Analog")) 23.sp else 13.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (selected) "SELECTED • CUSTOMIZE BELOW" else "TAP TO SELECT", color = if (selected) tint else muted, fontSize = 8.sp, letterSpacing = .7.sp)
+        }
+        Text(if (selected) "✓" else "›", color = tint, fontSize = 20.sp)
+    }
+}
 @Composable
 private fun TaskCard(task: TaskItem, onToggle: (TaskItem) -> Unit, onDelete: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(20.dp)).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(24.dp).background(if (task.done) lime else Color(0xFF30343A), CircleShape).clickable { onToggle(task) }, contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(17.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(23.dp).background(if (task.done) lime else Color(0xFF30343A), CircleShape).clickable { onToggle(task) }, contentAlignment = Alignment.Center) {
             Text(if (task.done) "✓" else "", color = bg, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(task.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                color = if (task.done) muted else Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(task.detail, color = muted, fontSize = 10.sp)
+        Column(Modifier.weight(1f).padding(start = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(task.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = if (task.done) muted else Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(task.detail, color = muted, fontSize = 9.sp)
         }
-        if (onDelete != null) Text("×", color = coral, fontSize = 22.sp, modifier = Modifier.clickable { onDelete() }.padding(start = 8.dp))
+        if (onDelete != null) Text("×", color = coral, fontSize = 21.sp, modifier = Modifier.clickable { onDelete() }.padding(start = 8.dp))
     }
 }
-
+@Composable
+private fun WorkoutCard(record: WorkoutRecord, tint: Color, onDelete: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(17.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).background(Color(0xFF292D20), CircleShape), contentAlignment = Alignment.Center) { Text("↗", color = tint, fontSize = 19.sp) }
+        Column(Modifier.weight(1f).padding(start = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(record.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("${record.minutes} min • ${record.date}", color = muted, fontSize = 9.sp)
+        }
+        if (onDelete != null) Text("×", color = coral, fontSize = 21.sp, modifier = Modifier.clickable { onDelete() })
+    }
+}
 @Composable
 private fun EventCreator(onAdd: (String, String) -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf(LocalDate.now().plusDays(1).format(dateFormat)) }
-    Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(20.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("ADD A DATE", color = lime, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(title, { title = it }, label = { Text("Birthday, anniversary...") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(17.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("ADD A DATE", color = lime, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(title, { title = it }, label = { Text("Birthday, anniversary, event...") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Button(onClick = {
-            if (title.isNotBlank() && runCatching { LocalDate.parse(date, dateFormat) }.isSuccess) {
-                onAdd(title.trim(), date); title = ""
-            }
-        }, enabled = title.isNotBlank() && runCatching { LocalDate.parse(date, dateFormat) }.isSuccess,
+        Button(onClick = { if (title.isNotBlank() && runCatching { LocalDate.parse(date, dateFormat) }.isSuccess) { onAdd(title.trim(), date); title = "" } },
+            enabled = title.isNotBlank() && runCatching { LocalDate.parse(date, dateFormat) }.isSuccess,
             colors = ButtonDefaults.buttonColors(containerColor = lime, contentColor = bg)) { Text("Save important date") }
     }
 }
-
 @Composable
 private fun EventCard(event: SavedEvent, tint: Color, onDelete: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(event.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(event.displayDate(), color = muted, fontSize = 10.sp)
-            Text(if (event.daysAway() == 0L) "TODAY" else if (event.daysAway() > 0) "${event.daysAway()} DAYS TO GO" else "${-event.daysAway()} DAYS AGO",
-                color = tint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(16.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(event.title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(event.displayDate(), color = muted, fontSize = 9.sp)
+            Text(if (event.daysAway() == 0L) "TODAY" else if (event.daysAway() > 0) "${event.daysAway()} DAYS TO GO" else "${-event.daysAway()} DAYS AGO", color = tint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
         }
-        if (onDelete != null) Text("×", color = coral, fontSize = 22.sp, modifier = Modifier.clickable { onDelete() })
+        if (onDelete != null) Text("×", color = coral, fontSize = 21.sp, modifier = Modifier.clickable { onDelete() })
     }
 }
-
 @Composable
 private fun SettingSwitch(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Text(detail, color = muted, fontSize = 10.sp)
+    Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(16.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(detail, color = muted, fontSize = 9.sp)
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }
-
 @Composable
 private fun SettingRow(title: String, detail: String) {
-    Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        Text(detail, color = muted, fontSize = 9.sp)
+    }
+}
+@Composable
+private fun EmptyCard(title: String, detail: String) {
+    Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Text(detail, color = muted, fontSize = 10.sp)
     }
 }
-
-@Composable
-private fun ProfileCard() {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF24271E), RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).background(lime, CircleShape), contentAlignment = Alignment.Center) {
-            Text("TC", color = bg, fontWeight = FontWeight.Black, fontSize = 17.sp)
-        }
-        Column(Modifier.padding(start = 12.dp)) {
-            Text("TimeCraft profile", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("Local preview • Sign-in not connected", color = Color(0xFFB9C19B), fontSize = 10.sp)
-        }
-    }
-}
-
-@Composable
-private fun EmptyCard(title: String, detail: String) {
-    Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, fontWeight = FontWeight.Bold)
-        Text(detail, color = muted, fontSize = 11.sp)
-    }
-}
-
 @Composable
 private fun InfoNote(text: String) {
-    Text(text, color = muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.fillMaxWidth().background(Color(0xFF141619), RoundedCornerShape(14.dp)).padding(13.dp))
+    Text(text, color = muted, fontSize = 9.sp, lineHeight = 14.sp, modifier = Modifier.fillMaxWidth().background(Color(0xFF141619), RoundedCornerShape(13.dp)).padding(12.dp))
 }
-
 private fun scheduleReminder(context: Context, event: SavedEvent) {
     val date = LocalDate.parse(event.date, dateFormat)
     val trigger = date.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     if (trigger <= System.currentTimeMillis()) return
-    val intent = Intent(context, EventReminderReceiver::class.java).apply {
-        putExtra("title", event.title); putExtra("eventId", event.id)
-    }
+    val intent = Intent(context, EventReminderReceiver::class.java).apply { putExtra("title", event.title); putExtra("eventId", event.id) }
     val pending = PendingIntent.getBroadcast(context, event.id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
 }
-
 private fun cancelReminder(context: Context, id: String) {
     val intent = Intent(context, EventReminderReceiver::class.java)
     val pending = PendingIntent.getBroadcast(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
