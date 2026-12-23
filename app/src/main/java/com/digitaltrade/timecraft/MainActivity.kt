@@ -181,6 +181,7 @@ private fun TimeCraftApp() {
                                 StatTile("HEART RATE", "—", "Waiting for sensor access", violet, Modifier.weight(1f))
                             }
                         }
+                        item { PhoneStepCounterCard() }
                         item { SectionHeading("YOUR CURRENT FACE", "Open studio") }
                         item { FacePreview(selectedFace, accent, faceMode, showSeconds, showDate, showSteps, showHeart, showBattery, showWeather, onClick = { tab = "Smartwatch" }) }
                         item { SectionHeading("TODAY'S PLAN", "Open planner") }
