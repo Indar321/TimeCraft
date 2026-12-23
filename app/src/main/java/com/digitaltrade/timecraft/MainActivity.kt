@@ -32,6 +32,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.digitaltrade.timecraft.data.ProfileEntity
+import com.digitaltrade.timecraft.data.TimeCraftDatabase
 
 private val bg = Color(0xFF08090B)
 private val surface = Color(0xFF17191D)
@@ -74,6 +78,8 @@ class MainActivity : ComponentActivity() {
 private fun TimeCraftApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("timecraft", Context.MODE_PRIVATE) }
+    val database = remember { TimeCraftDatabase.get(context) }
+    val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf("Home") }
     var selectedFace by rememberSaveable { mutableStateOf(prefs.getString("style", "Minimal White") ?: "Minimal White") }
     var accentIndex by rememberSaveable { mutableIntStateOf(prefs.getInt("accent", 0)) }
@@ -89,6 +95,10 @@ private fun TimeCraftApp() {
     var taskDetail by rememberSaveable { mutableStateOf("") }
     var profileName by rememberSaveable { mutableStateOf(prefs.getString("profileName", "") ?: "") }
     var profileEmail by rememberSaveable { mutableStateOf(prefs.getString("profileEmail", "") ?: "") }
+    var profileAge by rememberSaveable { mutableStateOf(prefs.getString("profileAge", "") ?: "") }
+    var profileGender by rememberSaveable { mutableStateOf(prefs.getString("profileGender", "") ?: "") }
+    var profileHeight by rememberSaveable { mutableStateOf(prefs.getString("profileHeight", "") ?: "") }
+    var profileWeight by rememberSaveable { mutableStateOf(prefs.getString("profileWeight", "") ?: "") }
     var signedIn by rememberSaveable { mutableStateOf(prefs.getBoolean("signedIn", false)) }
     var selectedWorkout by rememberSaveable { mutableStateOf("Walking") }
     var workoutMinutes by rememberSaveable { mutableIntStateOf(30) }
@@ -130,7 +140,7 @@ private fun TimeCraftApp() {
             containerColor = bg,
             bottomBar = {
                 NavigationBar(containerColor = Color(0xFF111316), contentColor = Color.White) {
-                    listOf("Home" to "⌂", "Faces" to "◉", "Move" to "↗", "Plan" to "▦", "Music" to "♫", "Profile" to "●").forEach { (name, glyph) ->
+                    listOf("Home" to "⌂", "Music" to "♫", "Exercise" to "↗", "Smartwatch" to "◉", "Profile" to "●").forEach { (name, glyph) ->
                         NavigationBarItem(
                             selected = tab == name, onClick = { tab = name },
                             icon = { Text(glyph, fontSize = 18.sp, color = if (tab == name) accent else muted) },
@@ -172,7 +182,7 @@ private fun TimeCraftApp() {
                             }
                         }
                         item { SectionHeading("YOUR CURRENT FACE", "Open studio") }
-                        item { FacePreview(selectedFace, accent, faceMode, showSeconds, showDate, showSteps, showHeart, showBattery, showWeather, onClick = { tab = "Faces" }) }
+                        item { FacePreview(selectedFace, accent, faceMode, showSeconds, showDate, showSteps, showHeart, showBattery, showWeather, onClick = { tab = "Smartwatch" }) }
                         item { SectionHeading("TODAY'S PLAN", "Open planner") }
                         items(tasks.take(3), key = { it.id }) { task ->
                             TaskCard(task, onToggle = { t -> val i = tasks.indexOfFirst { it.id == t.id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) })
@@ -184,7 +194,7 @@ private fun TimeCraftApp() {
                         if (events.isEmpty()) item { EmptyCard("No upcoming dates", "Add birthdays, anniversaries and reminders in your planner.") }
                         items(events.sortedBy { it.date }.take(2), key = { it.id }) { EventCard(it, accent) }
                     }
-                    "Faces" -> {
+                    "Smartwatch" -> {
                         item { Header("WATCH STUDIO", "DESIGN YOUR OWN FACE", "◉") }
                         item { Text("Your watch. Your signature.", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
                         item { Text("Choose a design, change its details and preview your layout.", color = muted, fontSize = 12.sp) }
@@ -225,7 +235,7 @@ private fun TimeCraftApp() {
                         item { SettingSwitch("Weather", "Reserve a weather complication", showWeather) { showWeather = it; prefs.edit().putBoolean("weather", it).apply() } }
                         item { InfoNote("These settings customize the in-app face preview and are saved on this device. Deploying a selectable system watch face still requires a Watch Face Format module and watch-side installation.") }
                     }
-                    "Move" -> {
+                    "Exercise" -> {
                         item { Header("ACTIVITY LAB", "MOVE MORE. FEEL BETTER.", "↗") }
                         item { Text("Every kind of movement counts.", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
                         item { Text("Pick an activity and log a session. Sensor-based tracking will be connected through Wear Health Services.", color = muted, fontSize = 12.sp) }
@@ -368,10 +378,24 @@ private fun TimeCraftApp() {
                                 Text(if (signedIn) profileEmail else "Save your name and email on this device.", color = muted, fontSize = 11.sp)
                                 OutlinedTextField(profileName, { profileName = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(profileEmail, { profileEmail = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(profileAge, { profileAge = it.filter(Char::isDigit).take(3) }, label = { Text("Age (years)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(profileGender, { profileGender = it }, label = { Text("Gender (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(profileHeight, { profileHeight = it.filter { ch -> ch.isDigit() || ch == '.' }.take(6) }, label = { Text("Height cm") }, modifier = Modifier.weight(1f), singleLine = true)
+                                    OutlinedTextField(profileWeight, { profileWeight = it.filter { ch -> ch.isDigit() || ch == '.' }.take(6) }, label = { Text("Weight kg") }, modifier = Modifier.weight(1f), singleLine = true)
+                                }
                                 Button(onClick = {
                                     if (profileName.isNotBlank() && profileEmail.contains("@")) {
                                         signedIn = true
                                         prefs.edit().putString("profileName", profileName.trim()).putString("profileEmail", profileEmail.trim()).putBoolean("signedIn", true).apply()
+                                        prefs.edit().putString("profileAge", profileAge).putString("profileGender", profileGender).putString("profileHeight", profileHeight).putString("profileWeight", profileWeight).apply()
+                                        scope.launch {
+                                            database.dao().saveProfile(ProfileEntity(
+                                                displayName = profileName.trim(), email = profileEmail.trim(),
+                                                age = profileAge.toIntOrNull(), gender = profileGender,
+                                                heightCm = profileHeight.toFloatOrNull(), weightKg = profileWeight.toFloatOrNull()
+                                            ))
+                                        }
                                     }
                                 }, enabled = profileName.isNotBlank() && profileEmail.contains("@"), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) {
                                     Text(if (signedIn) "UPDATE PROFILE" else "SAVE LOCAL PROFILE", fontWeight = FontWeight.Bold)
@@ -390,7 +414,7 @@ private fun TimeCraftApp() {
                         }
                         item { SettingRow("Privacy and permissions", "Health, notifications and device access") }
                         item { SettingRow("Cloud backup and sync", "Requires account service integration") }
-                        item { InfoNote("This is a local profile preview, not secure online authentication. Real login, account recovery, multi-device sync and cloud-stored profile data need an authentication/backend service.") }
+                        item { InfoNote("Your profile is stored locally in the Room database on this phone. This is not online authentication; account recovery and cloud backup require a secure account service. BMI is an estimate, not a medical assessment.") }
                     }
                 }
                 item { Text("TIMECRAFT  •  DESIGNED FOR YOUR DAY", color = Color(0xFF62666E), fontSize = 9.sp, letterSpacing = 1.4.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center) }
