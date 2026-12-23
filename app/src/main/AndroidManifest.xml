@@ -1,11 +1,21 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-feature android:name="android.hardware.type.watch" android:required="false" />
     <application
         android:allowBackup="true"
         android:label="TimeCraft"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <receiver android:name=".EventReminderReceiver" android:exported="false" />
+        <service
+            android:name=".TimeCraftDataListenerService"
+            android:exported="true"
+            android:permission="com.google.android.gms.permission.BIND_NETWORK_TASK_SERVICE">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/timecraft" />
+            </intent-filter>
+        </service>
         <activity
             android:name=".MainActivity"
             android:exported="true">
