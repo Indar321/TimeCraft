@@ -78,14 +78,7 @@ private fun WearTrainingHome() {
                     Text("WORKOUT MODE", color = neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text(activity, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("%02d:%02d".format(elapsed / 60, elapsed % 60), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Metric("HEART", "—")
-                        Metric("CAL", "—")
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Metric("STEPS", "—")
-                        Metric("DIST", "—")
-                    }
+                    WearLiveMetrics()
                     Text("LIVE SENSOR DATA APPEARS WHEN PERMITTED", color = Color.Gray, fontSize = 7.sp, textAlign = TextAlign.Center)
                     Button(onClick = { running = !running }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (running) "PAUSE" else if (elapsed > 0) "RESUME" else "START")
