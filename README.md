@@ -1,26 +1,25 @@
 # TimeCraft
 
-TimeCraft is a Kotlin + Jetpack Compose time-management and watch-customization app prototype. The existing Android app has been redesigned in place; this is not a second app or a separate repository.
+TimeCraft is the existing Kotlin + Jetpack Compose project in this repository. The latest update expands the original app in place; it does not create a second project.
 
-## Current interface
+## Current app sections
 
-- Dark premium dashboard with bright lime, coral, cyan and violet accent cards.
-- Bottom navigation for Home, Faces, Tasks and Settings.
-- Watch-face style gallery with Digital Sport, Industrial, Luxury Minimal, Travel Mode, Fitness Pulse and Photo Face concepts.
-- Selectable face styles and accent colours saved locally.
-- Task creation, completion and deletion in the app session.
-- Important dates with countdowns, local persistence and scheduled 9:00 AM reminders.
-- Settings UI for music, activity, heart-rate and notification preferences.
-- Honest empty states where live account, media and health integrations are not connected.
+- **Home:** daily overview, current watch-face preview, tasks, activity summaries and upcoming dates.
+- **Watch Studio:** 11 original watch-face concepts, digital / analog / hybrid preview modes, six accent colours, and configurable seconds, date, steps, heart-rate, battery and weather complications.
+- **Activity Lab:** walking, running, cycling, strength, yoga, swimming, hiking, HIIT, dance and other activity categories. Users can save manual workout sessions and review or delete their local history.
+- **Daily Planner:** weekly date strip, task creation/completion/deletion, important dates, countdowns and local reminders.
+- **Music Space:** favourite-track details and a music profile area prepared for future media-session controls.
+- **Profile:** local profile details, personal watch-face preview and activity highlights.
 
-## Not yet implemented / not production-ready
+## Important integration status
 
-- Native installable Wear OS Watch Face Format (WFF) packages. The face gallery is currently a visual customization preview, not an installed system watch face.
-- Live music playback controls and media-session integration.
-- Health Services integration for real steps, heart rate, calories, distance and workout sessions.
-- Account authentication, cloud sync and multi-device backup.
-- Full watch-to-phone connection and synchronization.
-- Hardware testing and release signing.
+The app clearly distinguishes saved demo data from live device data:
+
+- The profile screen currently saves a **local profile only**. It is not secure online authentication; a backend/auth provider is still required for real login, recovery and cloud sync.
+- Workout entries are **manual logs**. Real steps, heart rate, calories, distance, GPS routes and automatic exercise detection require Wear Health Services / Health Services integration and runtime permissions.
+- Music track details are saved manually. Playback controls, listening history and workout-to-music integration require Android media-session access and supported player integration.
+- Watch Studio customizes an **in-app preview**. A native selectable Wear OS watch face still requires a Watch Face Format (WFF) module, watch-side installation and testing.
+- Weather values and health complications are reserved preview slots; they do not display fabricated live readings.
 
 ## Build
 
@@ -30,8 +29,8 @@ TimeCraft is a Kotlin + Jetpack Compose time-management and watch-customization 
 - Java 17
 - compileSdk 35 / minSdk 30
 
-Open the repository root in Android Studio, select JDK 17, sync Gradle and run the `app` configuration on an Android emulator or device. GitHub Actions builds `:app:assembleDebug` on pushes to `main` and uploads `timecraft-debug-apk` when successful.
+Open the repository root in Android Studio, select JDK 17, sync Gradle and run the `app` configuration on a compatible emulator/device. GitHub Actions builds `:app:assembleDebug` on pushes to `main` and uploads `timecraft-debug-apk` when successful.
 
 ## Design principles
 
-TimeCraft uses original visual concepts and its own branding. It does not reproduce third-party logos or exact proprietary watch-face designs.
+TimeCraft uses original watch-face concepts inspired by the visual references supplied by the user. It does not reproduce third-party logos or exact proprietary watch-face designs.
