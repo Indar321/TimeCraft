@@ -239,6 +239,7 @@ private fun TimeCraftApp() {
                         item { Header("ACTIVITY LAB", "MOVE MORE. FEEL BETTER.", "↗") }
                         item { Text("Every kind of movement counts.", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
                         item { Text("Pick an activity and log a session. Sensor-based tracking will be connected through Wear Health Services.", color = muted, fontSize = 12.sp) }
+                        item { WorkoutTracker(database = database, accent = accent) }
                         item { SectionHeading("ACTIVITY CATEGORIES", "10 categories") }
                         items(workoutTypes.chunked(2)) { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
